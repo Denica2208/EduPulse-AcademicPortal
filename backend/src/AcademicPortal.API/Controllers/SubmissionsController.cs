@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Claims;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -8,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AcademicPortal.API.Data;
 using AcademicPortal.API.Models;
+using AcademicPortal.API.Services;
 
 namespace AcademicPortal.API.Controllers
 {
@@ -18,42 +21,32 @@ namespace AcademicPortal.API.Controllers
     {
         private readonly AcademicPortalDbContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly GradingService _gradingService;
 
-        public SubmissionsController(AcademicPortalDbContext context, IWebHostEnvironment env)
+        public SubmissionsController(AcademicPortalDbContext context, IWebHostEnvironment env, GradingService gradingService)
         {
             _context = context;
             _env = env;
+            _gradingService = gradingService;
         }
 
-        /// <summary>
-        /// Student upload endpoint for laboratory project archives (.zip)
-        /// </summary>
         [HttpPost("upload/{assignmentId:guid}")]
         [Authorize(Roles = "Student")]
         public async Task<IActionResult> UploadSolution(Guid assignmentId, [FromForm] IFormFile file)
         {
-            if (file == null || file.Length == 0)
-                return BadRequest("No file was uploaded.");
+            var validation = _gradingService.ValidateArchiveUpload(file?.FileName ?? "", file?.Length ?? 0);
+            if (!validation.IsValid)
+                return BadRequest(validation.Error);
 
             var assignment = await _context.Assignments.FindAsync(assignmentId);
             if (assignment == null)
                 return NotFound("Assignment not found.");
 
-            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (extension != ".zip" && extension != ".rar")
-                return BadRequest("Only .zip and .rar archives are allowed.");
-
-            if (file.Length > 25 * 1024 * 1024)
-                return BadRequest("Maximum file size is 25 MB.");
-
             var studentIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!Guid.TryParse(studentIdStr, out var studentId))
                 return Unauthorized();
 
-            // Check if already submitted -> overwrite or create new
-            var existingSubmission = await _context.Submissions
-                .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId);
-
+            var extension = Path.GetExtension(file!.FileName).ToLowerInvariant();
             var uploadsFolder = Path.Combine(_env.ContentRootPath, "uploads", "submissions");
             Directory.CreateDirectory(uploadsFolder);
 
@@ -68,6 +61,9 @@ namespace AcademicPortal.API.Controllers
             var now = DateTime.UtcNow;
             var isLate = now > assignment.Deadline;
 
+            var existingSubmission = await _context.Submissions
+                .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId);
+
             if (existingSubmission != null)
             {
                 existingSubmission.OriginalFileName = file.FileName;
@@ -79,7 +75,7 @@ namespace AcademicPortal.API.Controllers
             }
             else
             {
-                var submission = new Submission
+                _context.Submissions.Add(new Submission
                 {
                     AssignmentId = assignmentId,
                     StudentId = studentId,
@@ -89,17 +85,13 @@ namespace AcademicPortal.API.Controllers
                     SubmittedAt = now,
                     IsLate = isLate,
                     Status = "Submitted"
-                };
-                _context.Submissions.Add(submission);
+                });
             }
 
             await _context.SaveChangesAsync();
             return Ok(new { message = "Solution successfully uploaded.", isLate, submittedAt = now });
         }
 
-        /// <summary>
-        /// Professor endpoint to evaluate and assign grades with feedback
-        /// </summary>
         [HttpPost("{submissionId:guid}/grade")]
         [Authorize(Roles = "Professor")]
         public async Task<IActionResult> GradeSubmission(Guid submissionId, [FromBody] GradeDto dto)
@@ -121,21 +113,26 @@ namespace AcademicPortal.API.Controllers
             if (submission.Grade != null)
             {
                 submission.Grade.Score = dto.Score;
+                submission.Grade.CodeQualityScore = dto.CodeQualityScore;
+                submission.Grade.FunctionalityScore = dto.FunctionalityScore;
+                submission.Grade.DocumentationScore = dto.DocumentationScore;
                 submission.Grade.Feedback = dto.Feedback;
                 submission.Grade.GradedAt = DateTime.UtcNow;
                 submission.Grade.GradedById = profId;
             }
             else
             {
-                var grade = new Grade
+                _context.Grades.Add(new Grade
                 {
                     SubmissionId = submissionId,
                     GradedById = profId,
                     Score = dto.Score,
+                    CodeQualityScore = dto.CodeQualityScore,
+                    FunctionalityScore = dto.FunctionalityScore,
+                    DocumentationScore = dto.DocumentationScore,
                     Feedback = dto.Feedback,
                     GradedAt = DateTime.UtcNow
-                };
-                _context.Grades.Add(grade);
+                });
             }
 
             submission.Status = "Graded";
@@ -143,7 +140,22 @@ namespace AcademicPortal.API.Controllers
 
             return Ok(new { message = "Grade successfully saved.", score = dto.Score });
         }
+
+        [HttpGet("assignment/{assignmentId:guid}/export-csv")]
+        [Authorize(Roles = "Professor")]
+        public async Task<IActionResult> ExportGradesCsv(Guid assignmentId)
+        {
+            var submissions = await _context.Submissions
+                .Where(s => s.AssignmentId == assignmentId)
+                .Include(s => s.Student)
+                .Include(s => s.Grade)
+                .OrderBy(s => s.Student!.FullName)
+                .ToListAsync();
+
+            var csv = _gradingService.ExportGradesToCsv(submissions);
+            return File(Encoding.UTF8.GetBytes(csv), "text/csv", $"grades_{assignmentId}.csv");
+        }
     }
 
-    public record GradeDto(decimal Score, string Feedback);
+    public record GradeDto(decimal Score, decimal CodeQualityScore, decimal FunctionalityScore, decimal DocumentationScore, string Feedback);
 }
