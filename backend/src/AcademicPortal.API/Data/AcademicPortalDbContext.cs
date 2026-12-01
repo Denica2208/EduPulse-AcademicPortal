@@ -14,6 +14,7 @@ namespace AcademicPortal.API.Data
         public DbSet<Assignment> Assignments => Set<Assignment>();
         public DbSet<Submission> Submissions => Set<Submission>();
         public DbSet<Grade> Grades => Set<Grade>();
+        public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -57,6 +58,21 @@ namespace AcademicPortal.API.Data
                 entity.HasOne(e => e.Submission)
                       .WithOne(s => s.Grade)
                       .HasForeignKey<Grade>(e => e.SubmissionId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<AttendanceRecord>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Status).HasConversion<string>();
+                entity.HasOne(e => e.Student)
+                      .WithMany(u => u.AttendanceRecords)
+                      .HasForeignKey(e => e.StudentId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.LabModule)
+                      .WithMany(l => l.AttendanceRecords)
+                      .HasForeignKey(e => e.LabModuleId)
                       .OnDelete(DeleteBehavior.Cascade);
             });
         }
