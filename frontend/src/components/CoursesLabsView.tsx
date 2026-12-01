@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BookOpen, CheckCircle2, Clock, Download, FileCode2, Plus, Upload } from 'lucide-react';
 import { Assignment, Course, LabModule, Submission, UserAccount } from '../types/portal';
 
 interface CoursesLabsViewProps {
@@ -11,6 +12,8 @@ interface CoursesLabsViewProps {
   onCreateAssignment: (asg: Omit<Assignment, 'id'>) => void;
   onNotify: (msg: string) => void;
 }
+
+const ACCENTS = ['', 'accent-emerald', 'accent-amber'];
 
 export function CoursesLabsView({
   currentUser,
@@ -64,30 +67,54 @@ export function CoursesLabsView({
   };
 
   return (
-    <div>
-      <div className="filter-bar">
-        {courses.map((course) => (
-          <button
-            key={course.id}
-            className={`btn ${course.id === activeCourse?.id ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setSelectedCourseId(course.id)}
-          >
-            {course.code} — {course.name}
-          </button>
-        ))}
+    <div className="fade-in">
+      {/* Visual Course Selector Cards */}
+      <div className="course-grid">
+        {courses.map((course, idx) => {
+          const labCount = labs.filter((l) => l.courseId === course.id).length;
+          const asgCount = assignments.filter((a) => a.courseId === course.id).length;
+          return (
+            <div
+              key={course.id}
+              className={`course-card ${ACCENTS[idx % ACCENTS.length]} ${
+                course.id === activeCourse?.id ? 'selected' : ''
+              }`}
+              onClick={() => setSelectedCourseId(course.id)}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span className="badge badge-blue">{course.code}</span>
+                <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{course.semester}</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{course.name}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 12 }}>
+                {course.professorName} • {labCount} labs • {asgCount} assignments
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {course.groups.map((g) => (
+                  <span key={g} className="badge badge-gray">
+                    {g}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
+      {/* Selected Course Details + Publish Button */}
       {activeCourse && (
         <div className="card">
           <div className="card-header">
             <div>
-              <h2 className="card-title" style={{ fontSize: 18 }}>
-                {activeCourse.code}: {activeCourse.name}
+              <h2 className="card-title" style={{ fontSize: 17 }}>
+                <BookOpen size={18} color="var(--primary)" />
+                <span>
+                  {activeCourse.code}: {activeCourse.name}
+                </span>
               </h2>
-              <div style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
-                Instructor: <strong>{activeCourse.professorName}</strong> • {activeCourse.semester} • Groups:{' '}
-                {activeCourse.groups.join(', ')}
-              </div>
+              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--muted)' }}>
+                {activeCourse.description}
+              </p>
             </div>
             {currentUser.role === 'Professor' && (
               <button
@@ -97,21 +124,21 @@ export function CoursesLabsView({
                   setShowNewForm((v) => !v);
                 }}
               >
-                {showNewForm ? 'Cancel' : '+ Publish New Assignment'}
+                <Plus size={15} />
+                <span>{showNewForm ? 'Cancel' : 'Publish New Assignment'}</span>
               </button>
             )}
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: '#334155' }}>{activeCourse.description}</p>
 
           {showNewForm && (
             <form
               onSubmit={handleCreateSubmit}
               style={{
-                marginTop: 16,
+                marginTop: 12,
                 padding: 16,
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                borderRadius: 8,
+                background: 'var(--surface-alt)',
+                border: '1px solid var(--border)',
+                borderRadius: 12,
               }}
             >
               <h4 style={{ margin: '0 0 12px' }}>Publish New Lab Assignment</h4>
@@ -166,22 +193,31 @@ export function CoursesLabsView({
         </div>
       )}
 
+      {/* Lab Modules */}
       {courseLabs.map((lab) => {
         const labAssignments = assignments.filter((a) => a.labModuleId === lab.id);
         return (
           <div key={lab.id} className="card">
             <div className="card-header">
-              <div>
-                <span className="badge badge-blue" style={{ marginRight: 8 }}>
-                  Lab {lab.labNumber}
-                </span>
-                <strong style={{ fontSize: 15.5 }}>{lab.title}</strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="kpi-icon" style={{ width: 34, height: 34, background: 'var(--primary-soft)', color: 'var(--primary)' }}>
+                  <FileCode2 size={17} />
+                </div>
+                <div>
+                  <span className="badge badge-blue" style={{ marginRight: 8 }}>
+                    Lab {lab.labNumber}
+                  </span>
+                  <strong style={{ fontSize: 15 }}>{lab.title}</strong>
+                </div>
               </div>
               <button className="btn btn-secondary btn-sm" onClick={() => handleDownloadGuide(lab)}>
-                Download Guide ({lab.guideFileName})
+                <Download size={14} />
+                <span>Guide ({lab.guideFileName})</span>
               </button>
             </div>
-            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#475569' }}>{lab.description}</p>
+            <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+              {lab.description}
+            </p>
 
             {labAssignments.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -192,26 +228,11 @@ export function CoursesLabsView({
                   const allCount = submissions.filter((s) => s.assignmentId === asg.id).length;
 
                   return (
-                    <div
-                      key={asg.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 12,
-                        flexWrap: 'wrap',
-                        padding: '12px 14px',
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: 8,
-                      }}
-                    >
+                    <div key={asg.id} className="item-row">
                       <div>
                         <div style={{ fontWeight: 700, fontSize: 14 }}>{asg.title}</div>
-                        <div style={{ fontSize: 12.5, color: '#64748b' }}>
-                          {asg.instructions}
-                        </div>
-                        <div style={{ fontSize: 12, color: '#2563eb', marginTop: 4, fontWeight: 600 }}>
+                        <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{asg.instructions}</div>
+                        <div style={{ fontSize: 12, color: 'var(--primary)', marginTop: 4, fontWeight: 600 }}>
                           Deadline: {new Date(asg.deadline).toLocaleString()} • Max Score: {asg.maxScore}
                         </div>
                       </div>
@@ -221,17 +242,20 @@ export function CoursesLabsView({
                           <>
                             {mySub?.status === 'Graded' && (
                               <span className="badge badge-green">
-                                Grade: {mySub.grade?.score} / 10
+                                <CheckCircle2 size={12} /> {mySub.grade?.score} / 10
                               </span>
                             )}
                             {mySub && mySub.status !== 'Graded' && (
-                              <span className="badge badge-amber">Submitted</span>
+                              <span className="badge badge-amber">
+                                <Clock size={12} /> Submitted
+                              </span>
                             )}
                             <button
                               className="btn btn-primary btn-sm"
                               onClick={() => onOpenSubmit(asg)}
                             >
-                              {mySub ? 'View / Resubmit' : 'Submit Solution'}
+                              <Upload size={13} />
+                              <span>{mySub ? 'View / Resubmit' : 'Submit Solution'}</span>
                             </button>
                           </>
                         ) : (
