@@ -24,7 +24,7 @@ export function LoginView({ users, onLogin }: LoginViewProps) {
     e.preventDefault();
     const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (!found) {
-      setError('Account not found. Select a quick demo role above or check the email.');
+      setError('Account not found. Choose a role above or verify your email.');
       return;
     }
     if (!found.isActive) {
@@ -35,9 +35,9 @@ export function LoginView({ users, onLogin }: LoginViewProps) {
   };
 
   const roleIcons: Record<UserRole, JSX.Element> = {
-    Student: <GraduationCap size={18} />,
-    Professor: <UserCheck size={18} />,
-    Administrator: <ShieldCheck size={18} />,
+    Student: <GraduationCap size={16} />,
+    Professor: <UserCheck size={16} />,
+    Administrator: <ShieldCheck size={16} />,
   };
 
   return (
@@ -45,22 +45,17 @@ export function LoginView({ users, onLogin }: LoginViewProps) {
       <div className="login-card fade-in">
         <div className="login-logo-row">
           <div className="logo-mark">
-            <GraduationCap size={22} />
+            <GraduationCap size={18} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 18, color: '#fff' }}>EduPulse</div>
-            <div style={{ fontSize: 11.5, color: '#94a3b8' }}>Academic Management Suite • v3.0</div>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>EduPulse</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)' }}>University Course &amp; Lab Portal</div>
           </div>
         </div>
 
-        <h1 className="login-title">Welcome back</h1>
-        <p className="login-subtitle">
-          Sign in to access courses, lab submissions, CI testing, and attendance analytics.
-        </p>
+        <h1 className="login-title">Sign in</h1>
+        <p className="login-subtitle">Select a role or sign in with your institutional account.</p>
 
-        <div className="form-label" style={{ color: '#cbd5e1' }}>
-          Choose Demo Role
-        </div>
         <div className="role-quick-grid">
           {(['Student', 'Professor', 'Administrator'] as UserRole[]).map((role) => (
             <button
@@ -77,13 +72,10 @@ export function LoginView({ users, onLogin }: LoginViewProps) {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label" style={{ color: '#cbd5e1' }}>
-              Institutional Email
-            </label>
+            <label className="form-label">Institutional Email</label>
             <input
               type="email"
               className="input"
-              style={{ background: 'rgba(255,255,255,0.06)', color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -91,42 +83,37 @@ export function LoginView({ users, onLogin }: LoginViewProps) {
           </div>
 
           <div className="form-group">
-            <label className="form-label" style={{ color: '#cbd5e1' }}>
-              Password
-            </label>
+            <label className="form-label">Password</label>
             <input
               type="password"
               className="input"
-              style={{ background: 'rgba(255,255,255,0.06)', color: '#fff', borderColor: 'rgba(255,255,255,0.14)' }}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
 
-          {error && (
-            <p style={{ color: '#f87171', fontSize: 13, margin: '0 0 12px' }}>{error}</p>
-          )}
+          {error && <p style={{ color: 'var(--danger)', fontSize: 12.5, margin: '0 0 10px' }}>{error}</p>}
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '11px' }}>
-            <span>Sign In as {selectedRole}</span>
-            <ArrowRight size={16} />
+          <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '10px' }}>
+            <span>Continue as {selectedRole}</span>
+            <ArrowRight size={15} />
           </button>
         </form>
 
         <div
           style={{
-            marginTop: 20,
+            marginTop: 18,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
-            fontSize: 12,
-            color: '#94a3b8',
+            fontSize: 11.5,
+            color: 'var(--muted)',
           }}
         >
-          <Lock size={13} />
-          <span>JWT Role-Based Auth • ASP.NET Core 8 + React 18</span>
+          <Lock size={12} />
+          <span>Role-Based JWT Authentication • ASP.NET Core 8</span>
         </div>
       </div>
     </div>
