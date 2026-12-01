@@ -1,5 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
+  BarChart3,
+  Bell,
+  BookOpen,
+  Calendar,
+  CheckSquare,
+  ClipboardCheck,
+  Cpu,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Moon,
+  RotateCcw,
+  Shield,
+  Sun,
+  Upload,
+} from 'lucide-react';
+import {
   ActivityEvent,
   Assignment,
   AttendanceEntry,
@@ -25,8 +43,51 @@ import { SubmissionModal } from './components/SubmissionModal';
 import { GradingPanel } from './components/GradingPanel';
 import { AttendanceView } from './components/AttendanceView';
 import { AdminPanel } from './components/AdminPanel';
+import { AnalyticsView } from './components/AnalyticsView';
+import { CalendarView } from './components/CalendarView';
+import { AnnouncementItem, AnnouncementsView } from './components/AnnouncementsView';
+import { CodeAnalyzerView } from './components/CodeAnalyzerView';
 
-const STORAGE_KEY = 'edupulse_portal_state_v2';
+const STORAGE_KEY = 'edupulse_portal_state_v3';
+const API_BASE_URL = 'http://localhost:5000';
+
+const SEED_ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: 'ann-1',
+    author: 'Dr. Mihai Vasilescu',
+    role: 'Professor',
+    courseCode: 'CEN-401',
+    title: 'Final Report & Live Demonstration Guidelines',
+    body: 'For the Final Report (40% of final grade), ensure your GitHub repository shows clear branching traceability, passing GitHub Actions CI, and a working full-stack demo.',
+    pinned: true,
+    postedAt: 'Today, 10:00',
+    replies: [
+      {
+        id: 'rep-1',
+        author: 'Elena Popescu',
+        text: 'Can we demonstrate the app running locally with Swagger + React connected?',
+        at: 'Today, 11:15',
+      },
+      {
+        id: 'rep-2',
+        author: 'Dr. Mihai Vasilescu',
+        text: 'Yes, showing live API health, Swagger docs, and unit tests passing is ideal.',
+        at: 'Today, 11:30',
+      },
+    ],
+  },
+  {
+    id: 'ann-2',
+    author: 'Dr. Cristina Albu',
+    role: 'Professor',
+    courseCode: 'CEN-404',
+    title: 'Lab Recovery Session Scheduled for Dec 4',
+    body: 'Students with lab attendance below 75% can attend the recovery session in Room C12 at 16:00 to regain exam eligibility.',
+    pinned: false,
+    postedAt: 'Yesterday, 16:45',
+    replies: [],
+  },
+];
 
 function loadState<T>(key: string, fallback: T): T {
   try {
@@ -53,22 +114,59 @@ export function App() {
   const [activity, setActivity] = useState<ActivityEvent[]>(() =>
     loadState('activity', SEED_ACTIVITY)
   );
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(() =>
+    loadState('announcements', SEED_ANNOUNCEMENTS)
+  );
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => SEED_USERS[0]);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [focusedAssignmentId, setFocusedAssignmentId] = useState<string | undefined>(undefined);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(3);
   const [toast, setToast] = useState<string>('');
+  const [apiHealth, setApiHealth] = useState<{ online: boolean; latencyMs: number }>({
+    online: false,
+    latencyMs: 0,
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+    const checkApi = async () => {
+      const start = performance.now();
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/health`);
+        if (res.ok && active) {
+          setApiHealth({ online: true, latencyMs: Math.round(performance.now() - start) });
+          return;
+        }
+      } catch {
+        // Offline fallback
+      }
+      if (active) setApiHealth({ online: false, latencyMs: 0 });
+    };
+    checkApi();
+    const timer = setInterval(checkApi, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ users, assignments, submissions, attendance, activity })
+        JSON.stringify({ users, assignments, submissions, attendance, activity, announcements })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [users, assignments, submissions, attendance, activity]);
+  }, [users, assignments, submissions, attendance, activity, announcements]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -80,6 +178,7 @@ export function App() {
       { id: `act-${Date.now()}`, timestamp: 'Just now', actor, action, category },
       ...prev,
     ]);
+    setUnreadCount((c) => c + 1);
   };
 
   const switchDemoRole = (role: UserRole) => {
@@ -87,7 +186,7 @@ export function App() {
     if (match) {
       setCurrentUser(match);
       setActiveTab('dashboard');
-      notify(`Switched active session to ${role}: ${match.fullName}`);
+      notify(`Switched session to ${role}: ${match.fullName}`);
     }
   };
 
@@ -98,6 +197,7 @@ export function App() {
     setSubmissions(SEED_SUBMISSIONS);
     setAttendance(SEED_ATTENDANCE);
     setActivity(SEED_ACTIVITY);
+    setAnnouncements(SEED_ANNOUNCEMENTS);
     notify('Portal data reset to default seed state.');
   };
 
@@ -151,11 +251,7 @@ export function App() {
       prev.map((s) => (s.id === submissionId ? { ...s, status: 'Graded', grade } : s))
     );
     if (target) {
-      logActivity(
-        grade.gradedBy,
-        `Graded ${target.studentName} (${grade.score} / 10)`,
-        'grade'
-      );
+      logActivity(grade.gradedBy, `Graded ${target.studentName} (${grade.score} / 10)`, 'grade');
       notify(`Saved grade ${grade.score} / 10 for ${target.studentName}.`);
     }
   };
@@ -201,6 +297,42 @@ export function App() {
     notify('Updated user account status.');
   };
 
+  const handlePostAnnouncement = (title: string, courseCode: string, body: string, pinned: boolean) => {
+    if (!currentUser) return;
+    const item: AnnouncementItem = {
+      id: `ann-${Date.now()}`,
+      author: currentUser.fullName,
+      role: currentUser.role,
+      courseCode,
+      title,
+      body,
+      pinned,
+      postedAt: 'Just now',
+      replies: [],
+    };
+    setAnnouncements((prev) => [item, ...prev]);
+    logActivity(currentUser.fullName, `Posted announcement: ${title}`, 'course');
+    notify('Announcement published.');
+  };
+
+  const handleAddReply = (announcementId: string, text: string) => {
+    if (!currentUser) return;
+    setAnnouncements((prev) =>
+      prev.map((a) =>
+        a.id === announcementId
+          ? {
+              ...a,
+              replies: [
+                ...a.replies,
+                { id: `rep-${Date.now()}`, author: currentUser.fullName, text, at: 'Just now' },
+              ],
+            }
+          : a
+      )
+    );
+    notify('Reply posted.');
+  };
+
   if (!currentUser) {
     return (
       <LoginView
@@ -215,19 +347,28 @@ export function App() {
   }
 
   const pendingCount = submissions.filter((s) => s.status !== 'Graded').length;
+  const userInitials = currentUser.fullName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2);
 
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard Overview' },
-    { id: 'courses', label: 'Courses & Lab Guides', count: SEED_COURSES.length },
+    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
+    { id: 'courses', label: 'Courses & Labs', icon: <BookOpen size={17} />, count: SEED_COURSES.length },
     ...(currentUser.role === 'Student'
-      ? [{ id: 'submissions', label: 'Submit Assignments', count: assignments.length }]
+      ? [{ id: 'submissions', label: 'Submit Labs', icon: <Upload size={17} />, count: assignments.length }]
       : []),
     ...(currentUser.role === 'Professor'
-      ? [{ id: 'grading', label: 'Grading & Gradebook', count: pendingCount }]
+      ? [{ id: 'grading', label: 'Grading Queue', icon: <ClipboardCheck size={17} />, count: pendingCount }]
       : []),
-    { id: 'attendance', label: 'Attendance & Recovery' },
+    { id: 'analyzer', label: 'CI & Plagiarism', icon: <Cpu size={17} /> },
+    { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={17} /> },
+    { id: 'calendar', label: 'Calendar', icon: <Calendar size={17} /> },
+    { id: 'announcements', label: 'Announcements', icon: <Megaphone size={17} />, count: announcements.length },
+    { id: 'attendance', label: 'Attendance', icon: <CheckSquare size={17} /> },
     ...(currentUser.role === 'Administrator'
-      ? [{ id: 'admin', label: 'Admin & Users', count: users.length }]
+      ? [{ id: 'admin', label: 'Admin & Users', icon: <Shield size={17} />, count: users.length }]
       : []),
   ];
 
@@ -235,10 +376,16 @@ export function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <h2>EduPulse</h2>
-          <span>Academic Management Portal</span>
+          <div className="logo-mark" style={{ width: 34, height: 34, borderRadius: 10 }}>
+            <GraduationCap size={19} />
+          </div>
+          <div>
+            <h2>EduPulse</h2>
+            <span>Academic Suite v3</span>
+          </div>
         </div>
 
+        <div className="nav-section-label">Workspace</div>
         <nav className="nav-list">
           {navItems.map((item) => (
             <button
@@ -246,51 +393,131 @@ export function App() {
               className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
               onClick={() => setActiveTab(item.id)}
             >
-              <span>{item.label}</span>
+              <span className="nav-item-left">
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
               {item.count !== undefined && <span className="nav-count">{item.count}</span>}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-footer">
+          <div className="api-health-box">
+            <div>
+              <span className={`status-dot ${apiHealth.online ? 'dot-online' : 'dot-offline'}`} />
+              <strong>{apiHealth.online ? 'ASP.NET Core 8 Live' : 'Local Demo Mode'}</strong>
+            </div>
+            <div style={{ marginTop: 3, color: '#94a3b8' }}>
+              {apiHealth.online ? (
+                <>
+                  {apiHealth.latencyMs}ms •{' '}
+                  <a
+                    href={`${API_BASE_URL}/swagger`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: '#818cf8' }}
+                  >
+                    Swagger ↗
+                  </a>
+                </>
+              ) : (
+                'API ready on port 5000'
+              )}
+            </div>
+          </div>
+
           <div className="user-pill">
-            <div className="user-pill-name">{currentUser.fullName}</div>
-            <div className="user-pill-meta">
-              {currentUser.role} • {currentUser.studyGroup}
+            <div className="avatar-circle">{userInitials}</div>
+            <div>
+              <div className="user-pill-name">{currentUser.fullName}</div>
+              <div className="user-pill-meta">
+                {currentUser.role} • {currentUser.studyGroup}
+              </div>
             </div>
           </div>
           <button
             className="btn btn-secondary btn-sm"
-            style={{ width: '100%' }}
+            style={{ width: '100%', background: 'rgba(255,255,255,0.06)', color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.1)' }}
             onClick={() => setCurrentUser(null)}
           >
-            Sign Out / Login Screen
+            <LogOut size={14} />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
       <div className="main-area">
         <header className="topbar">
-          <div>
+          <div className="topbar-title-wrap">
             <h1>
               {navItems.find((n) => n.id === activeTab)?.label ?? 'EduPulse Academic Portal'}
             </h1>
           </div>
+
           <div className="topbar-actions">
-            <span style={{ fontSize: 12.5, color: '#64748b', fontWeight: 600 }}>Quick Role:</span>
-            {(['Student', 'Professor', 'Administrator'] as UserRole[]).map((role) => (
+            <div className="role-segmented">
+              {(['Student', 'Professor', 'Administrator'] as UserRole[]).map((role) => (
+                <button
+                  key={role}
+                  className={`role-seg-btn ${currentUser.role === role ? 'active' : ''}`}
+                  onClick={() => switchDemoRole(role)}
+                >
+                  {role}
+                </button>
+              ))}
+            </div>
+
+            <button
+              className="icon-btn"
+              title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
+
+            <div className="notif-wrap">
               <button
-                key={role}
-                className={`btn btn-sm ${
-                  currentUser.role === role ? 'btn-primary' : 'btn-secondary'
-                }`}
-                onClick={() => switchDemoRole(role)}
+                className="icon-btn"
+                title="Notifications"
+                onClick={() => setShowNotifs((v) => !v)}
               >
-                {role}
+                <Bell size={16} />
+                {unreadCount > 0 && <span className="notif-badge-dot">{unreadCount}</span>}
               </button>
-            ))}
-            <button className="btn btn-danger-outline btn-sm" onClick={handleResetDemo}>
-              Reset Demo
+              {showNotifs && (
+                <div className="notif-dropdown fade-in">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <strong>Notifications</strong>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        setUnreadCount(0);
+                        setShowNotifs(false);
+                      }}
+                    >
+                      Mark read
+                    </button>
+                  </div>
+                  {activity.slice(0, 4).map((a) => (
+                    <div
+                      key={a.id}
+                      style={{
+                        fontSize: 12.5,
+                        padding: '8px 0',
+                        borderBottom: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <strong>{a.actor}</strong>: {a.action}
+                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{a.timestamp}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button className="icon-btn" title="Reset Demo Data" onClick={handleResetDemo}>
+              <RotateCcw size={15} />
             </button>
           </div>
         </header>
@@ -341,6 +568,35 @@ export function App() {
               professorName={currentUser.fullName}
               onSaveGrade={handleSaveGrade}
               onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'analyzer' && (
+            <CodeAnalyzerView
+              submissions={submissions}
+              apiBaseUrl={API_BASE_URL}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'analytics' && (
+            <AnalyticsView
+              courses={SEED_COURSES}
+              submissions={submissions}
+              attendance={attendance}
+            />
+          )}
+
+          {activeTab === 'calendar' && (
+            <CalendarView assignments={assignments} courses={SEED_COURSES} />
+          )}
+
+          {activeTab === 'announcements' && (
+            <AnnouncementsView
+              currentUser={currentUser}
+              announcements={announcements}
+              onPostAnnouncement={handlePostAnnouncement}
+              onAddReply={handleAddReply}
             />
           )}
 

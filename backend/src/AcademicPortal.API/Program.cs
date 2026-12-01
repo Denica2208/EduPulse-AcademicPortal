@@ -13,12 +13,23 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddScoped<GradingService>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<CodeAnalyzerService>();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=edupulse_db;Username=postgres;Password=SecretPassword123!";
+var useInMemory = builder.Configuration.GetValue<bool>("UseInMemoryDb")
+    || string.Equals(Environment.GetEnvironmentVariable("USE_INMEMORY_DB"), "true", StringComparison.OrdinalIgnoreCase);
 
-builder.Services.AddDbContext<AcademicPortalDbContext>(options =>
-    options.UseNpgsql(connectionString));
+if (useInMemory)
+{
+    builder.Services.AddDbContext<AcademicPortalDbContext>(options =>
+        options.UseInMemoryDatabase("EduPulseLiveDb"));
+}
+else
+{
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Host=localhost;Port=5432;Database=edupulse_db;Username=postgres;Password=SecretPassword123!";
+    builder.Services.AddDbContext<AcademicPortalDbContext>(options =>
+        options.UseNpgsql(connectionString));
+}
 
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "SuperSecretEduPulseKeyForJwtAuthentication2026!";
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "EduPulseAPI";
@@ -48,11 +59,18 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    var db = scope.ServiceProvider.GetRequiredService<AcademicPortalDbContext>();
+    if (useInMemory)
+    {
+        db.Database.EnsureCreated();
+        DbSeeder.Seed(db);
+    }
 }
+
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
