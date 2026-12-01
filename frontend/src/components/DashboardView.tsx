@@ -79,66 +79,66 @@ export function DashboardView({
 
       {/* Symmetrical 4-card (or 2x2) KPI Row */}
       <div className="kpi-grid">
-        <div className="kpi-card">
+        <div className="kpi-card kpi-indigo">
           <div className="kpi-top">
             <span className="kpi-label">Active Courses</span>
-            <div className="kpi-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
+            <div className="kpi-icon" style={{ background: 'linear-gradient(135deg, #4f46e5, #06b6d4)', color: '#fff' }}>
               <BookOpen size={15} />
             </div>
           </div>
-          <div className="kpi-value">{courses.length}</div>
+          <div className="kpi-value" style={{ color: '#4f46e5' }}>{courses.length}</div>
           <div className="kpi-sub">CEN-401, CEN-404, CEN-407</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card kpi-emerald">
           <div className="kpi-top">
             <span className="kpi-label">{isStudent ? 'Average Grade' : 'Class Average'}</span>
-            <div className="kpi-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+            <div className="kpi-icon" style={{ background: 'linear-gradient(135deg, #10b981, #14b8a6)', color: '#fff' }}>
               <Award size={15} />
             </div>
           </div>
-          <div className="kpi-value">{avgGrade}</div>
+          <div className="kpi-value" style={{ color: '#059669' }}>{avgGrade}</div>
           <div className="kpi-sub">{gradedSubs.length} evaluated labs</div>
         </div>
 
         {isStudent ? (
-          <div className="kpi-card">
+          <div className="kpi-card kpi-violet">
             <div className="kpi-top">
               <span className="kpi-label">Lab Attendance</span>
               <div
                 className="kpi-icon"
                 style={{
-                  background: myAttPct >= 75 ? 'var(--success-soft)' : 'var(--danger-soft)',
-                  color: myAttPct >= 75 ? 'var(--success)' : 'var(--danger)',
+                  background: myAttPct >= 75 ? 'linear-gradient(135deg, #8b5cf6, #ec4899)' : 'linear-gradient(135deg, #ef4444, #f97316)',
+                  color: '#fff',
                 }}
               >
                 <CheckCircle2 size={15} />
               </div>
             </div>
-            <div className="kpi-value">{myAttPct}%</div>
+            <div className="kpi-value" style={{ color: '#7c3aed' }}>{myAttPct}%</div>
             <div className="kpi-sub">{myAttPct >= 75 ? 'Exam eligible (≥ 75%)' : 'Recovery required'}</div>
           </div>
         ) : (
-          <div className="kpi-card">
+          <div className="kpi-card kpi-violet">
             <div className="kpi-top">
               <span className="kpi-label">Pending Reviews</span>
-              <div className="kpi-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+              <div className="kpi-icon" style={{ background: 'linear-gradient(135deg, #8b5cf6, #ec4899)', color: '#fff' }}>
                 <Clock size={15} />
               </div>
             </div>
-            <div className="kpi-value">{pendingReviews}</div>
+            <div className="kpi-value" style={{ color: '#7c3aed' }}>{pendingReviews}</div>
             <div className="kpi-sub">Awaiting professor grade</div>
           </div>
         )}
 
-        <div className="kpi-card">
+        <div className="kpi-card kpi-amber">
           <div className="kpi-top">
             <span className="kpi-label">Lab Assignments</span>
-            <div className="kpi-icon" style={{ background: 'var(--surface-alt)', color: 'var(--text-secondary)' }}>
+            <div className="kpi-icon" style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)', color: '#fff' }}>
               <CalendarClock size={15} />
             </div>
           </div>
-          <div className="kpi-value">{assignments.length}</div>
+          <div className="kpi-value" style={{ color: '#d97706' }}>{assignments.length}</div>
           <div className="kpi-sub">{submissions.length} submissions total</div>
         </div>
       </div>
@@ -164,11 +164,18 @@ export function DashboardView({
                 : undefined;
               const totalForAsg = submissions.filter((s) => s.assignmentId === asg.id).length;
 
+              const badgeClass =
+                course?.code === 'CEN-404'
+                  ? 'badge-green'
+                  : course?.code === 'CEN-407'
+                  ? 'badge-amber'
+                  : 'badge-blue';
+
               return (
                 <div key={asg.id} className="item-row">
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
-                      <span className="badge badge-blue">{course?.code}</span>
+                      <span className={`badge ${badgeClass}`}>{course?.code}</span>
                       <strong style={{ fontSize: 13.5 }}>{asg.title}</strong>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -211,7 +218,14 @@ export function DashboardView({
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {activity.slice(0, 5).map((item) => {
+            {activity.slice(0, 5).map((item, idx) => {
+              const avatarGradients = [
+                'linear-gradient(135deg, #4f46e5, #06b6d4)',
+                'linear-gradient(135deg, #ec4899, #f97316)',
+                'linear-gradient(135deg, #10b981, #14b8a6)',
+                'linear-gradient(135deg, #8b5cf6, #ec4899)',
+                'linear-gradient(135deg, #f59e0b, #ef4444)',
+              ];
               const initials = item.actor
                 .split(' ')
                 .map((n) => n[0])
@@ -219,7 +233,15 @@ export function DashboardView({
                 .slice(0, 2);
               return (
                 <div key={item.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <div className="avatar-circle" style={{ width: 28, height: 28, fontSize: 10.5 }}>
+                  <div
+                    className="avatar-circle"
+                    style={{
+                      width: 28,
+                      height: 28,
+                      fontSize: 10.5,
+                      background: avatarGradients[idx % avatarGradients.length],
+                    }}
+                  >
                     {initials}
                   </div>
                   <div style={{ fontSize: 12.5 }}>
