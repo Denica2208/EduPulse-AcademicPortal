@@ -103,5 +103,18 @@ namespace AcademicPortal.Tests
             Assert.Equal(50.0, summary.AttendancePercentage);
             Assert.False(summary.IsEligibleForExam);
         }
+
+        [Fact]
+        public void CodeAnalyzerService_RunSmokeTest_ReturnsDeterministicReportAndLogs()
+        {
+            var analyzer = new CodeAnalyzerService();
+            var report1 = analyzer.RunSmokeTestAndSimilarity("EduPulse_Prototype.zip", isLate: false);
+            var report2 = analyzer.RunSmokeTestAndSimilarity("EduPulse_Prototype.zip", isLate: false);
+
+            Assert.Equal(report1.SimilarityPercent, report2.SimilarityPercent);
+            Assert.Equal(12, report1.TestsTotal);
+            Assert.NotEmpty(report1.ConsoleLog);
+            Assert.InRange(report1.SimilarityPercent, 0.0, 100.0);
+        }
     }
 }
