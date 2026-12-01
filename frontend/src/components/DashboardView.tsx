@@ -1,13 +1,11 @@
 import {
   Activity,
+  ArrowRight,
   Award,
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  ClipboardCheck,
   Clock,
-  Sparkles,
-  Upload,
 } from 'lucide-react';
 import {
   ActivityEvent,
@@ -26,6 +24,7 @@ interface DashboardViewProps {
   attendance: AttendanceEntry[];
   activity: ActivityEvent[];
   onNavigate: (tab: string) => void;
+  onOpenAssignment: (assignment: Assignment) => void;
 }
 
 export function DashboardView({
@@ -36,6 +35,7 @@ export function DashboardView({
   attendance,
   activity,
   onNavigate,
+  onOpenAssignment,
 }: DashboardViewProps) {
   const isStudent = currentUser.role === 'Student';
   const mySubmissions = submissions.filter((s) => s.studentId === currentUser.id);
@@ -56,53 +56,34 @@ export function DashboardView({
       )
     : 100;
 
-  const firstName = currentUser.fullName.split(' ')[0];
-
   return (
     <div className="fade-in">
-      {/* Hero Banner */}
-      <div className="hero-banner">
+      {/* Clean Executive Page Header */}
+      <div className="page-header">
         <div>
-          <div className="hero-kicker">
-            <Sparkles size={13} />
-            <span>Academic Year 2026–2027 • Semester I • {currentUser.studyGroup}</span>
-          </div>
-          <h2 className="hero-title">Welcome back, {firstName}</h2>
-          <p className="hero-sub">
-            {isStudent
-              ? `You have ${assignments.length} active laboratory assignments across ${courses.length} courses. Your current lab attendance is ${myAttPct}%.`
-              : `There are ${pendingReviews} student submissions awaiting review across ${courses.length} courses.`}
+          <h1>Overview</h1>
+          <p>
+            Academic Year 2026–2027 • Semester I • {currentUser.fullName} ({currentUser.studyGroup})
           </p>
         </div>
-        <div className="hero-actions">
-          {isStudent ? (
-            <button className="btn btn-glass" onClick={() => onNavigate('submissions')}>
-              <Upload size={15} />
-              <span>Upload Lab Solution</span>
-            </button>
-          ) : (
-            <button
-              className="btn btn-glass"
-              onClick={() => onNavigate(currentUser.role === 'Professor' ? 'grading' : 'admin')}
-            >
-              <ClipboardCheck size={15} />
-              <span>{currentUser.role === 'Professor' ? 'Open Grading Queue' : 'Manage Users'}</span>
-            </button>
-          )}
-          <button className="btn btn-glass" onClick={() => onNavigate('analytics')}>
-            <Activity size={15} />
-            <span>Analytics</span>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-secondary" onClick={() => onNavigate('evaluation')}>
+            {isStudent ? 'View Analytics' : 'Open Gradebook'}
+          </button>
+          <button className="btn btn-primary" onClick={() => onNavigate('courses')}>
+            <span>Open Course Workspace</span>
+            <ArrowRight size={14} />
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* Symmetrical 4-card (or 2x2) KPI Row */}
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-top">
             <span className="kpi-label">Active Courses</span>
             <div className="kpi-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
-              <BookOpen size={18} />
+              <BookOpen size={15} />
             </div>
           </div>
           <div className="kpi-value">{courses.length}</div>
@@ -113,11 +94,11 @@ export function DashboardView({
           <div className="kpi-top">
             <span className="kpi-label">{isStudent ? 'Average Grade' : 'Class Average'}</span>
             <div className="kpi-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
-              <Award size={18} />
+              <Award size={15} />
             </div>
           </div>
           <div className="kpi-value">{avgGrade}</div>
-          <div className="kpi-sub">Across {gradedSubs.length} evaluated labs</div>
+          <div className="kpi-sub">{gradedSubs.length} evaluated labs</div>
         </div>
 
         {isStudent ? (
@@ -131,52 +112,51 @@ export function DashboardView({
                   color: myAttPct >= 75 ? 'var(--success)' : 'var(--danger)',
                 }}
               >
-                <CheckCircle2 size={18} />
+                <CheckCircle2 size={15} />
               </div>
             </div>
             <div className="kpi-value">{myAttPct}%</div>
-            <div className="kpi-sub">
-              {myAttPct >= 75 ? 'Exam eligible (≥ 75%)' : 'Recovery session required'}
-            </div>
+            <div className="kpi-sub">{myAttPct >= 75 ? 'Exam eligible (≥ 75%)' : 'Recovery required'}</div>
           </div>
         ) : (
           <div className="kpi-card">
             <div className="kpi-top">
               <span className="kpi-label">Pending Reviews</span>
               <div className="kpi-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
-                <Clock size={18} />
+                <Clock size={15} />
               </div>
             </div>
             <div className="kpi-value">{pendingReviews}</div>
-            <div className="kpi-sub">Archives waiting for score</div>
+            <div className="kpi-sub">Awaiting professor grade</div>
           </div>
         )}
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Active Assignments</span>
-            <div className="kpi-icon" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}>
-              <CalendarClock size={18} />
+            <span className="kpi-label">Lab Assignments</span>
+            <div className="kpi-icon" style={{ background: 'var(--surface-alt)', color: 'var(--text-secondary)' }}>
+              <CalendarClock size={15} />
             </div>
           </div>
           <div className="kpi-value">{assignments.length}</div>
-          <div className="kpi-sub">{submissions.length} total submissions logged</div>
+          <div className="kpi-sub">{submissions.length} submissions total</div>
         </div>
       </div>
 
-      {/* Main Split: Deadlines Cards + Activity Feed */}
+      {/* Main Content Split */}
       <div className="two-col">
         <div className="card">
           <div className="card-header">
             <h3 className="card-title">
-              <CalendarClock size={17} color="var(--primary)" />
+              <CalendarClock size={15} color="var(--primary)" />
               <span>Upcoming Lab Deadlines</span>
             </h3>
-            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('courses')}>
-              Explore Courses
+            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('calendar')}>
+              Calendar
             </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {assignments.map((asg) => {
               const course = courses.find((c) => c.id === asg.courseId);
               const sub = isStudent
@@ -187,31 +167,34 @@ export function DashboardView({
               return (
                 <div key={asg.id} className="item-row">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
                       <span className="badge badge-blue">{course?.code}</span>
-                      <strong style={{ fontSize: 14 }}>{asg.title}</strong>
+                      <strong style={{ fontSize: 13.5 }}>{asg.title}</strong>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                       Due {new Date(asg.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} • Max {asg.maxScore} pts
                     </div>
                   </div>
-                  <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {isStudent ? (
                       sub?.status === 'Graded' ? (
                         <span className="badge badge-green">
-                          <CheckCircle2 size={12} /> Graded {sub.grade?.score}/10
+                          <CheckCircle2 size={11} /> {sub.grade?.score}/10
                         </span>
                       ) : sub ? (
                         <span className="badge badge-amber">
-                          <Clock size={12} /> Submitted
+                          <Clock size={11} /> Submitted
                         </span>
                       ) : (
-                        <button className="btn btn-primary btn-sm" onClick={() => onNavigate('submissions')}>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onOpenAssignment(asg)}
+                        >
                           Submit
                         </button>
                       )
                     ) : (
-                      <span className="badge badge-purple">{totalForAsg} hand-ins</span>
+                      <span className="badge badge-gray">{totalForAsg} hand-ins</span>
                     )}
                   </div>
                 </div>
@@ -223,28 +206,28 @@ export function DashboardView({
         <div className="card">
           <div className="card-header">
             <h3 className="card-title">
-              <Activity size={17} color="var(--purple)" />
-              <span>Recent Portal Activity</span>
+              <Activity size={15} color="var(--muted)" />
+              <span>Recent Activity</span>
             </h3>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {activity.slice(0, 6).map((item) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {activity.slice(0, 5).map((item) => {
               const initials = item.actor
                 .split(' ')
                 .map((n) => n[0])
                 .join('')
                 .slice(0, 2);
               return (
-                <div key={item.id} style={{ display: 'flex', gap: 11, alignItems: 'flex-start' }}>
-                  <div className="avatar-circle" style={{ width: 30, height: 30, fontSize: 11 }}>
+                <div key={item.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <div className="avatar-circle" style={{ width: 28, height: 28, fontSize: 10.5 }}>
                     {initials}
                   </div>
-                  <div style={{ fontSize: 13 }}>
+                  <div style={{ fontSize: 12.5 }}>
                     <div>
                       <strong>{item.actor}</strong>{' '}
                       <span style={{ color: 'var(--text-secondary)' }}>{item.action}</span>
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>
                       {item.timestamp}
                     </div>
                   </div>

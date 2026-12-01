@@ -69,7 +69,7 @@ export function CoursesLabsView({
   return (
     <div className="fade-in">
       {/* Visual Course Selector Cards */}
-      <div className="course-grid">
+      <div className="course-pills">
         {courses.map((course, idx) => {
           const labCount = labs.filter((l) => l.courseId === course.id).length;
           const asgCount = assignments.filter((a) => a.courseId === course.id).length;

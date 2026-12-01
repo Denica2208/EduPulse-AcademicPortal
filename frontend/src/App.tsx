@@ -5,6 +5,7 @@ import {
   BookOpen,
   Calendar,
   CheckSquare,
+  ChevronRight,
   ClipboardCheck,
   Cpu,
   GraduationCap,
@@ -120,42 +121,17 @@ export function App() {
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => SEED_USERS[0]);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [courseSubTab, setCourseSubTab] = useState<'labs' | 'submissions' | 'attendance' | 'announcements'>('labs');
+  const [evalSubTab, setEvalSubTab] = useState<'gradebook' | 'ci' | 'analytics'>('gradebook');
   const [focusedAssignmentId, setFocusedAssignmentId] = useState<string | undefined>(undefined);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [showNotifs, setShowNotifs] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(3);
+  const [unreadCount, setUnreadCount] = useState(2);
   const [toast, setToast] = useState<string>('');
-  const [apiHealth, setApiHealth] = useState<{ online: boolean; latencyMs: number }>({
-    online: false,
-    latencyMs: 0,
-  });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  useEffect(() => {
-    let active = true;
-    const checkApi = async () => {
-      const start = performance.now();
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/health`);
-        if (res.ok && active) {
-          setApiHealth({ online: true, latencyMs: Math.round(performance.now() - start) });
-          return;
-        }
-      } catch {
-        // Offline fallback
-      }
-      if (active) setApiHealth({ online: false, latencyMs: 0 });
-    };
-    checkApi();
-    const timer = setInterval(checkApi, 15000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -170,7 +146,7 @@ export function App() {
 
   const notify = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+    setTimeout(() => setToast(''), 3000);
   };
 
   const logActivity = (actor: string, action: string, category: ActivityEvent['category']) => {
@@ -186,7 +162,8 @@ export function App() {
     if (match) {
       setCurrentUser(match);
       setActiveTab('dashboard');
-      notify(`Switched session to ${role}: ${match.fullName}`);
+      setEvalSubTab(role === 'Professor' ? 'gradebook' : 'analytics');
+      notify(`Switched role to ${role} (${match.fullName})`);
     }
   };
 
@@ -198,7 +175,7 @@ export function App() {
     setAttendance(SEED_ATTENDANCE);
     setActivity(SEED_ACTIVITY);
     setAnnouncements(SEED_ANNOUNCEMENTS);
-    notify('Portal data reset to default seed state.');
+    notify('Portal reset to default seed state.');
   };
 
   const handleSubmitSolution = (assignmentId: string, fileName: string, fileSizeKb: number) => {
@@ -275,7 +252,7 @@ export function App() {
         return { ...entry, labs: { ...entry.labs, [labNum]: next } };
       })
     );
-    notify(`Updated Lab ${labNum} attendance record.`);
+    notify(`Updated Lab ${labNum} attendance.`);
   };
 
   const handleAddUser = (user: Omit<UserAccount, 'id' | 'createdAt' | 'isActive'>) => {
@@ -294,7 +271,7 @@ export function App() {
 
   const handleToggleUserActive = (userId: string) => {
     setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u)));
-    notify('Updated user account status.');
+    notify('Updated account status.');
   };
 
   const handlePostAnnouncement = (title: string, courseCode: string, body: string, pinned: boolean) => {
@@ -353,39 +330,38 @@ export function App() {
     .join('')
     .slice(0, 2);
 
+  // Clean, cohesive 4–5 item navigation
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={17} /> },
-    { id: 'courses', label: 'Courses & Labs', icon: <BookOpen size={17} />, count: SEED_COURSES.length },
-    ...(currentUser.role === 'Student'
-      ? [{ id: 'submissions', label: 'Submit Labs', icon: <Upload size={17} />, count: assignments.length }]
-      : []),
-    ...(currentUser.role === 'Professor'
-      ? [{ id: 'grading', label: 'Grading Queue', icon: <ClipboardCheck size={17} />, count: pendingCount }]
-      : []),
-    { id: 'analyzer', label: 'CI & Plagiarism', icon: <Cpu size={17} /> },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={17} /> },
-    { id: 'calendar', label: 'Calendar', icon: <Calendar size={17} /> },
-    { id: 'announcements', label: 'Announcements', icon: <Megaphone size={17} />, count: announcements.length },
-    { id: 'attendance', label: 'Attendance', icon: <CheckSquare size={17} /> },
+    { id: 'dashboard', label: 'Overview', icon: <LayoutDashboard size={16} /> },
+    { id: 'courses', label: 'Courses & Labs', icon: <BookOpen size={16} />, count: SEED_COURSES.length },
+    {
+      id: 'evaluation',
+      label: currentUser.role === 'Professor' ? 'Grading & Analytics' : 'Grades & Analytics',
+      icon: <BarChart3 size={16} />,
+      count: currentUser.role === 'Professor' ? pendingCount : undefined,
+    },
+    { id: 'calendar', label: 'Schedule', icon: <Calendar size={16} /> },
     ...(currentUser.role === 'Administrator'
-      ? [{ id: 'admin', label: 'Admin & Users', icon: <Shield size={17} />, count: users.length }]
+      ? [{ id: 'admin', label: 'Administration', icon: <Shield size={16} />, count: users.length }]
       : []),
   ];
+
+  const activeNavLabel = navItems.find((n) => n.id === activeTab)?.label ?? 'Overview';
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <div className="logo-mark" style={{ width: 34, height: 34, borderRadius: 10 }}>
-            <GraduationCap size={19} />
+          <div className="logo-mark">
+            <GraduationCap size={18} />
           </div>
           <div>
             <h2>EduPulse</h2>
-            <span>Academic Suite v3</span>
+            <span>Academic Portal</span>
           </div>
         </div>
 
-        <div className="nav-section-label">Workspace</div>
+        <div className="nav-section-label">Navigation</div>
         <nav className="nav-list">
           {navItems.map((item) => (
             <button
@@ -403,30 +379,6 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="api-health-box">
-            <div>
-              <span className={`status-dot ${apiHealth.online ? 'dot-online' : 'dot-offline'}`} />
-              <strong>{apiHealth.online ? 'ASP.NET Core 8 Live' : 'Local Demo Mode'}</strong>
-            </div>
-            <div style={{ marginTop: 3, color: '#94a3b8' }}>
-              {apiHealth.online ? (
-                <>
-                  {apiHealth.latencyMs}ms •{' '}
-                  <a
-                    href={`${API_BASE_URL}/swagger`}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: '#818cf8' }}
-                  >
-                    Swagger ↗
-                  </a>
-                </>
-              ) : (
-                'API ready on port 5000'
-              )}
-            </div>
-          </div>
-
           <div className="user-pill">
             <div className="avatar-circle">{userInitials}</div>
             <div>
@@ -438,10 +390,10 @@ export function App() {
           </div>
           <button
             className="btn btn-secondary btn-sm"
-            style={{ width: '100%', background: 'rgba(255,255,255,0.06)', color: '#e2e8f0', borderColor: 'rgba(255,255,255,0.1)' }}
+            style={{ width: '100%' }}
             onClick={() => setCurrentUser(null)}
           >
-            <LogOut size={14} />
+            <LogOut size={13} />
             <span>Sign Out</span>
           </button>
         </div>
@@ -449,10 +401,10 @@ export function App() {
 
       <div className="main-area">
         <header className="topbar">
-          <div className="topbar-title-wrap">
-            <h1>
-              {navItems.find((n) => n.id === activeTab)?.label ?? 'EduPulse Academic Portal'}
-            </h1>
+          <div className="breadcrumb">
+            <span>EduPulse</span>
+            <ChevronRight size={14} />
+            <strong>{activeNavLabel}</strong>
           </div>
 
           <div className="topbar-actions">
@@ -470,10 +422,10 @@ export function App() {
 
             <button
               className="icon-btn"
-              title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
               onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             >
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
 
             <div className="notif-wrap">
@@ -482,12 +434,12 @@ export function App() {
                 title="Notifications"
                 onClick={() => setShowNotifs((v) => !v)}
               >
-                <Bell size={16} />
+                <Bell size={15} />
                 {unreadCount > 0 && <span className="notif-badge-dot">{unreadCount}</span>}
               </button>
               {showNotifs && (
                 <div className="notif-dropdown fade-in">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <strong>Notifications</strong>
                     <button
                       className="btn btn-secondary btn-sm"
@@ -503,21 +455,21 @@ export function App() {
                     <div
                       key={a.id}
                       style={{
-                        fontSize: 12.5,
-                        padding: '8px 0',
+                        fontSize: 12,
+                        padding: '7px 0',
                         borderBottom: '1px solid var(--border-subtle)',
                       }}
                     >
                       <strong>{a.actor}</strong>: {a.action}
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{a.timestamp}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{a.timestamp}</div>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            <button className="icon-btn" title="Reset Demo Data" onClick={handleResetDemo}>
-              <RotateCcw size={15} />
+            <button className="icon-btn" title="Reset Data" onClick={handleResetDemo}>
+              <RotateCcw size={14} />
             </button>
           </div>
         </header>
@@ -532,89 +484,191 @@ export function App() {
               attendance={attendance}
               activity={activity}
               onNavigate={setActiveTab}
+              onOpenAssignment={(asg) => {
+                setFocusedAssignmentId(asg.id);
+                setCourseSubTab('submissions');
+                setActiveTab('courses');
+              }}
             />
           )}
 
           {activeTab === 'courses' && (
-            <CoursesLabsView
-              currentUser={currentUser}
-              courses={SEED_COURSES}
-              labs={SEED_LABS}
-              assignments={assignments}
-              submissions={submissions}
-              onOpenSubmit={(asg) => {
-                setFocusedAssignmentId(asg.id);
-                setActiveTab('submissions');
-              }}
-              onCreateAssignment={handleCreateAssignment}
-              onNotify={notify}
-            />
+            <div className="fade-in">
+              <div className="page-header">
+                <div>
+                  <h1>Courses &amp; Laboratory Workspace</h1>
+                  <p>Manage lab modules, submit archives, track attendance, and discuss coursework.</p>
+                </div>
+              </div>
+
+              <div className="sub-tabs">
+                <button
+                  className={`sub-tab ${courseSubTab === 'labs' ? 'active' : ''}`}
+                  onClick={() => setCourseSubTab('labs')}
+                >
+                  <BookOpen size={14} />
+                  <span>Lab Modules &amp; Guides</span>
+                </button>
+                {currentUser.role === 'Student' && (
+                  <button
+                    className={`sub-tab ${courseSubTab === 'submissions' ? 'active' : ''}`}
+                    onClick={() => setCourseSubTab('submissions')}
+                  >
+                    <Upload size={14} />
+                    <span>Submit Assignment</span>
+                  </button>
+                )}
+                <button
+                  className={`sub-tab ${courseSubTab === 'attendance' ? 'active' : ''}`}
+                  onClick={() => setCourseSubTab('attendance')}
+                >
+                  <CheckSquare size={14} />
+                  <span>Attendance &amp; Recovery</span>
+                </button>
+                <button
+                  className={`sub-tab ${courseSubTab === 'announcements' ? 'active' : ''}`}
+                  onClick={() => setCourseSubTab('announcements')}
+                >
+                  <Megaphone size={14} />
+                  <span>Announcements &amp; Q&amp;A ({announcements.length})</span>
+                </button>
+              </div>
+
+              {courseSubTab === 'labs' && (
+                <CoursesLabsView
+                  currentUser={currentUser}
+                  courses={SEED_COURSES}
+                  labs={SEED_LABS}
+                  assignments={assignments}
+                  submissions={submissions}
+                  onOpenSubmit={(asg) => {
+                    setFocusedAssignmentId(asg.id);
+                    setCourseSubTab('submissions');
+                  }}
+                  onCreateAssignment={handleCreateAssignment}
+                  onNotify={notify}
+                />
+              )}
+
+              {courseSubTab === 'submissions' && (
+                <SubmissionModal
+                  currentUser={currentUser}
+                  assignments={assignments}
+                  submissions={submissions}
+                  initialAssignmentId={focusedAssignmentId}
+                  onSubmitSolution={handleSubmitSolution}
+                />
+              )}
+
+              {courseSubTab === 'attendance' && (
+                <AttendanceView
+                  currentUser={currentUser}
+                  attendance={attendance}
+                  onToggleStatus={handleToggleAttendance}
+                />
+              )}
+
+              {courseSubTab === 'announcements' && (
+                <AnnouncementsView
+                  currentUser={currentUser}
+                  announcements={announcements}
+                  onPostAnnouncement={handlePostAnnouncement}
+                  onAddReply={handleAddReply}
+                />
+              )}
+            </div>
           )}
 
-          {activeTab === 'submissions' && (
-            <SubmissionModal
-              currentUser={currentUser}
-              assignments={assignments}
-              submissions={submissions}
-              initialAssignmentId={focusedAssignmentId}
-              onSubmitSolution={handleSubmitSolution}
-            />
-          )}
+          {activeTab === 'evaluation' && (
+            <div className="fade-in">
+              <div className="page-header">
+                <div>
+                  <h1>{currentUser.role === 'Professor' ? 'Grading & Performance Analytics' : 'Grades, CI Checks & Analytics'}</h1>
+                  <p>Evaluate student submissions, run automated smoke tests, and inspect semester metrics.</p>
+                </div>
+              </div>
 
-          {activeTab === 'grading' && (
-            <GradingPanel
-              assignments={assignments}
-              submissions={submissions}
-              professorName={currentUser.fullName}
-              onSaveGrade={handleSaveGrade}
-              onNotify={notify}
-            />
-          )}
+              <div className="sub-tabs">
+                {currentUser.role === 'Professor' && (
+                  <button
+                    className={`sub-tab ${evalSubTab === 'gradebook' ? 'active' : ''}`}
+                    onClick={() => setEvalSubTab('gradebook')}
+                  >
+                    <ClipboardCheck size={14} />
+                    <span>Grading Queue ({pendingCount})</span>
+                  </button>
+                )}
+                <button
+                  className={`sub-tab ${evalSubTab === 'analytics' || (currentUser.role !== 'Professor' && evalSubTab === 'gradebook') ? 'active' : ''}`}
+                  onClick={() => setEvalSubTab('analytics')}
+                >
+                  <BarChart3 size={14} />
+                  <span>Analytics &amp; Charts</span>
+                </button>
+                <button
+                  className={`sub-tab ${evalSubTab === 'ci' ? 'active' : ''}`}
+                  onClick={() => setEvalSubTab('ci')}
+                >
+                  <Cpu size={14} />
+                  <span>Automated CI &amp; Plagiarism</span>
+                </button>
+              </div>
 
-          {activeTab === 'analyzer' && (
-            <CodeAnalyzerView
-              submissions={submissions}
-              apiBaseUrl={API_BASE_URL}
-              onNotify={notify}
-            />
-          )}
+              {evalSubTab === 'gradebook' && currentUser.role === 'Professor' && (
+                <GradingPanel
+                  assignments={assignments}
+                  submissions={submissions}
+                  professorName={currentUser.fullName}
+                  onSaveGrade={handleSaveGrade}
+                  onNotify={notify}
+                />
+              )}
 
-          {activeTab === 'analytics' && (
-            <AnalyticsView
-              courses={SEED_COURSES}
-              submissions={submissions}
-              attendance={attendance}
-            />
+              {(evalSubTab === 'analytics' || (currentUser.role !== 'Professor' && evalSubTab === 'gradebook')) && (
+                <AnalyticsView
+                  courses={SEED_COURSES}
+                  submissions={submissions}
+                  attendance={attendance}
+                />
+              )}
+
+              {evalSubTab === 'ci' && (
+                <CodeAnalyzerView
+                  submissions={submissions}
+                  apiBaseUrl={API_BASE_URL}
+                  onNotify={notify}
+                />
+              )}
+            </div>
           )}
 
           {activeTab === 'calendar' && (
-            <CalendarView assignments={assignments} courses={SEED_COURSES} />
-          )}
-
-          {activeTab === 'announcements' && (
-            <AnnouncementsView
-              currentUser={currentUser}
-              announcements={announcements}
-              onPostAnnouncement={handlePostAnnouncement}
-              onAddReply={handleAddReply}
-            />
-          )}
-
-          {activeTab === 'attendance' && (
-            <AttendanceView
-              currentUser={currentUser}
-              attendance={attendance}
-              onToggleStatus={handleToggleAttendance}
-            />
+            <div className="fade-in">
+              <div className="page-header">
+                <div>
+                  <h1>Academic Schedule</h1>
+                  <p>Laboratory deadlines, absence recovery sessions, and project milestones.</p>
+                </div>
+              </div>
+              <CalendarView assignments={assignments} courses={SEED_COURSES} />
+            </div>
           )}
 
           {activeTab === 'admin' && (
-            <AdminPanel
-              users={users}
-              courses={SEED_COURSES}
-              onAddUser={handleAddUser}
-              onToggleActive={handleToggleUserActive}
-            />
+            <div className="fade-in">
+              <div className="page-header">
+                <div>
+                  <h1>Faculty Administration</h1>
+                  <p>Manage institutional accounts, study groups, and course teaching assignments.</p>
+                </div>
+              </div>
+              <AdminPanel
+                users={users}
+                courses={SEED_COURSES}
+                onAddUser={handleAddUser}
+                onToggleActive={handleToggleUserActive}
+              />
+            </div>
           )}
         </main>
       </div>
